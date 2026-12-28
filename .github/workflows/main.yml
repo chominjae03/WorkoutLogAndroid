@@ -21,6 +21,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Extract project ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
@@ -28,13 +36,12 @@ jobs:
           mkdir project
           unzip -q "$ZIP" -d project
 
-      - name: Build APK
+      - name: Locate Android project
         run: |
-          GRADLEW=$(find project -name gradlew -type f | head -n 1)
-          test -n "$GRADLEW"
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          BUILD=$(find project -name build.gradle -o -name build.gradle.kts | head -n 1)
+          test -n "$BUILD"
+          cd "$(dirname "$BUILD")"
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
