@@ -1,18 +1,44 @@
 
-      - name: Force JVM target 17
+name: Build Workout Log APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
         run: |
-          cat > jvm17.init.gradle <<'EOF'
-          allprojects {
-            afterEvaluate {
-              tasks.withType(JavaCompile).configureEach {
-                sourceCompatibility = '17'
-                targetCompatibility = '17'
-              }
-              tasks.matching {
-                it.name.startsWith('compile') && it.name.endsWith('Kotlin')
-              }.configureEach {
-                kotlinOptions.jvmTarget = '17'
-              }
-            }
-          }
-          EOF
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Unzip project
+        run: |
+          unzip -o WorkoutLogAndroid-fixed.zip -d project
+
+      - name: Build APK
+        run: |
+          cd project/WorkoutLogAndroid
+          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' app/build.gradle.kts
+          sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' app/build.gradle.kts
+          sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' app/build.gradle.kts
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: workout-log-apk
+          path: project/WorkoutLogAndroid/app/build/outputs/apk/debug/*.apk
