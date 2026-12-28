@@ -1,3 +1,4 @@
+
 name: Build Workout Log APK
 
 on:
@@ -30,12 +31,28 @@ jobs:
 
       - name: Unzip project
         run: |
-          unzip WorkoutLogAndroid-fixed.zip -d project
+          unzip -o WorkoutLogAndroid-fixed.zip -d project
+
+      - name: Force JVM target 17
+        run: |
+          cat > jvm17.init.gradle <<'EOF'
+          allprojects {
+            afterEvaluate {
+              tasks.withType(JavaCompile).configureEach {
+                sourceCompatibility = '17'
+                targetCompatibility = '17'
+              }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                kotlinOptions.jvmTarget = '17'
+              }
+            }
+          }
+          EOF
 
       - name: Build APK
         run: |
           cd project/WorkoutLogAndroid
-          gradle assembleDebug
+          gradle -I ../../jvm17.init.gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
