@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -41,7 +40,7 @@ jobs:
           s = p.read_text()
           if "compileOptions" not in s:
               s += """
-          
+
           android {
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -52,19 +51,38 @@ jobs:
               }
           }
           """
-          else:
-              print("compileOptions already exists; checking settings")
           p.write_text(s)
           PY
-          cat app/build.gradle.kts
 
       - name: Build APK
         run: |
           cd project/WorkoutLogAndroid
           gradle assembleDebug
 
+      - name: Sign APK with fixed key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+
+          APK="project/WorkoutLogAndroid/app/build/outputs/apk/debug/app-debug.apk"
+          SIGNED_APK="project/WorkoutLogAndroid/app/build/outputs/apk/debug/workout-log-signed.apk"
+
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner sign \
+            --ks "$RUNNER_TEMP/upload-keystore.jks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$APK"
+
+          /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify "$SIGNED_APK"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: workout-log-apk
-          path: project/WorkoutLogAndroid/app/build/outputs/apk/debug/*.apk
+          path: project/WorkoutLogAndroid/app/build/outputs/apk/debug/workout-log-signed.apk
