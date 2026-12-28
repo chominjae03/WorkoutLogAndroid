@@ -1,39 +1,44 @@
-
-name: Inspect Android Project
+name: Build Workout Log APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    paths:
+      - 'WorkoutLogAndroid-fixed.zip'
+      - '.github/workflows/main.yml'
 
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check ZIP file
-        run: |
-          echo "=== ZIP FILES ==="
-          ls -lah *.zip
-          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          test -n "$ZIP"
-          echo "Found: $ZIP"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      - name: Extract ZIP
+      - name: Install Android SDK
         run: |
-          mkdir project
-          unzip -q *.zip -d project
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Show project files
+      - name: Unzip project
         run: |
-          echo "=== PROJECT FILES ==="
-          find project -maxdepth 6 -type f | head -100
+          unzip WorkoutLogAndroid-fixed.zip -d project
 
-      - name: Check Gradle files
+      - name: Build APK
         run: |
-          echo "=== GRADLE FILES ==="
-          find project -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradlew' \)
+          cd project/WorkoutLogAndroid
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: workout-log-apk
+          path: project/WorkoutLogAndroid/app/build/outputs/apk/debug/*.apk
