@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Inspect Android Project
 
 on:
   workflow_dispatch:
@@ -8,50 +8,32 @@ on:
       - main
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-24.04
-
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Check Android SDK
+      - name: Check ZIP file
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract project ZIP
-        run: |
+          echo "=== ZIP FILES ==="
+          ls -lah *.zip
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
           test -n "$ZIP"
-          mkdir project
-          unzip -q "$ZIP" -d project
+          echo "Found: $ZIP"
 
-            - name: Locate Android project
+      - name: Extract ZIP
         run: |
-          echo "=== ZIP CONTENTS ==="
-          unzip -l *.zip | head -40
-          echo "=== EXTRACTED FILES ==="
-          find project -maxdepth 5 -type f | head -80
+          mkdir project
+          unzip -q *.zip -d project
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: workout-log-debug-apk
-          path: project/**/build/outputs/apk/debug/*.apk
+      - name: Show project files
+        run: |
+          echo "=== PROJECT FILES ==="
+          find project -maxdepth 6 -type f | head -100
+
+      - name: Check Gradle files
+        run: |
+          echo "=== GRADLE FILES ==="
+          find project -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradlew' \)
